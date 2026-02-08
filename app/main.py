@@ -7,7 +7,7 @@ from app.api.v1.router import api_router
 app = FastAPI(
     title=settings.PROJECT_NAME,
     version=settings.VERSION,
-    description="FastAPI project with JWT authentication and role-based permissions",
+    description="LGC Backend API with JWT authentication and MySQL database",
     docs_url="/docs",
     redoc_url="/redoc"
 )
@@ -31,7 +31,7 @@ async def root():
     Root endpoint - Health check
     """
     return {
-        "message": "Welcome to FastAPI Project",
+        "message": "Welcome to LGC Backend API",
         "version": settings.VERSION,
         "docs": "/docs",
         "api": settings.API_V1_STR
@@ -43,4 +43,8 @@ async def health_check():
     """
     Health check endpoint
     """
-    return {"status": "healthy", "version": settings.VERSION}
+    return {
+        "status": "healthy",
+        "version": settings.VERSION,
+        "database": "MySQL - LGC"
+    }

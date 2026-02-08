@@ -1,46 +1,26 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordRequestForm
+from sqlalchemy.orm import Session
 from app.schemas.auth import Token, LoginRequest
 from app.schemas.user import UserResponse
 from app.services.auth_service import authenticate_user, create_user_token
 from app.api.deps import get_current_active_user
+from app.db.session import get_db
 
 router = APIRouter()
 
 
 @router.post("/login", response_model=Token, summary="Login to get access token")
-async def login(credentials: LoginRequest):
+async def login(credentials: LoginRequest, db: Session = Depends(get_db)):
     """
     Login with username and password to get JWT access token
     
-    **Available test users:**
-    - Username: `admin`, Password: `admin123`, Type: `admin`
-    - Username: `manager`, Password: `manager123`, Type: `manager`
-    - Username: `user1`, Password: `user123`, Type: `user`
-    - Username: `guest`, Password: `guest123`, Type: `guest`
+    **Available test users (password: password123):**
+    - Username: `admin` - Role: Admin (Full system access)
+    - Username: `supervisor1` - Role: Supervisor (Management access)
+    - Username: `tech1` - Role: Technicien (Operational access)
+    - Username: `reception1` - Role: Receptionniste (Limited access)
     """
-    user = authenticate_user(credentials.username, credentials.password)
-    
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect username or password",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    
-    token_response = create_user_token(user)
-    
-    return token_response
-
-
-@router.post("/login-form", response_model=Token, summary="Login with form data")
-async def login_form(form_data: OAuth2PasswordRequestForm = Depends()):
-    """
-    OAuth2 compatible login with form data (for Swagger UI)
-    
-    This endpoint is used by Swagger UI's "Authorize" button
-    """
-    user = authenticate_user(form_data.username, form_data.password)
+    user = authenticate_user(db, credentials.username, credentials.password)
     
     if not user:
         raise HTTPException(
@@ -61,13 +41,27 @@ async def get_me(current_user: dict = Depends(get_current_active_user)):
     
     **Requires:** Valid JWT token in Authorization header
     """
-    # Remove sensitive data
-    user_response = {
-        "username": current_user["username"],
-        "email": current_user.get("email"),
-        "full_name": current_user.get("full_name"),
-        "user_type": current_user["user_type"],
-        "is_active": current_user.get("is_active", True)
-    }
+    return UserResponse(
+        id=current_user["id"],
+        username=current_user["username"],
+        full_name=current_user["full_name"],
+        email=current_user["email"],
+        phone=current_user["phone"],
+        role_name=current_user["role_name"],
+        is_active=current_user["is_active"],
+        last_login=None,  # Can be added if needed
+        created_at=current_user.get("created_at")
+    )
+
+
+@router.post("/logout", summary="Logout (client-side)")
+async def logout():
+    """
+    Logout endpoint (token invalidation should be handled client-side)
     
-    return user_response
+    Since we're using JWT tokens, the server doesn't maintain session state.
+    The client should delete/invalidate the token on their side.
+    """
+    return {
+        "message": "Logout successful. Please delete the token from client storage."
+    }
